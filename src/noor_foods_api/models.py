@@ -28,6 +28,16 @@ class Category(SQLModel, table=True):
     name: str = Field(sa_type=Text, unique=True)
 
 
+CategoryName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=2, max_length=100),
+]
+
+
+class CategoryCreate(SQLModel):
+    name: CategoryName
+
+
 class Supplier(SQLModel, table=True):
     __tablename__ = "suppliers"
 
@@ -50,6 +60,7 @@ class ProductBase(SQLModel):
     unit_price: Decimal = Field(max_digits=10, decimal_places=2, gt=0)
     stock_quantity: int = Field(default=0, ge=0)
     is_discontinued: bool = False
+    image_url: str | None = Field(default=None, sa_type=Text)
     attributes: dict[str, Any] = Field(default_factory=dict, sa_type=JSONB)
 
 
@@ -74,6 +85,7 @@ class ProductUpdate(SQLModel):
     )
     stock_quantity: int | None = Field(default=None, ge=0)
     is_discontinued: bool | None = None
+    image_url: str | None = None
     attributes: dict[str, Any] | None = None
 
 
@@ -200,11 +212,47 @@ class OrderRead(SQLModel):
     ordered_at: datetime
     delivered_at: datetime | None
     delivery_fee: Decimal
+    rider_id: int | None = None
+    discount_code: str | None = None
 
 
 class OrderDetail(OrderRead):
     items: list[OrderItemRead]
     items_total: Decimal
+
+
+class OrderItemCreate(SQLModel):
+    product_id: int
+    quantity: int = Field(gt=0)
+
+
+class OrderCreate(SQLModel):
+    customer_id: int
+    items: list[OrderItemCreate] = Field(min_length=1)
+    delivery_fee: Decimal = Field(
+        default=Decimal("0"), max_digits=10, decimal_places=2, ge=0
+    )
+    discount_code: str | None = None
+
+
+class OrderUpdate(SQLModel):
+    status: OrderStatus | None = None
+    rider_id: int | None = None
+    delivery_fee: Decimal | None = Field(
+        default=None, max_digits=10, decimal_places=2, ge=0
+    )
+
+
+class CustomerRead(SQLModel):
+    customer_id: int
+    full_name: str
+    email: str
+    is_active: bool
+
+
+class SupplierRead(SQLModel):
+    supplier_id: int
+    name: str
 
 
 class RiderShift(SQLModel, table=True):

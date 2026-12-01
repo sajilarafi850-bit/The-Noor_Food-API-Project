@@ -12,6 +12,7 @@ LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
 class Settings(BaseSettings):
     database_url: str = DEFAULT_DATABASE_URL
     debug: bool = False
+    cors_origins: list[str] = ["http://127.0.0.1:5500"]
 
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8"

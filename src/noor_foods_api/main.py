@@ -3,11 +3,13 @@ import time
 from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Response, status
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
 from .config import configure_logging, get_settings
-from .routers import categories, orders, products
+from .crud import OrderError
+from .routers import categories, customers, orders, products, suppliers
 
 configure_logging(debug=get_settings().debug)
 logger = logging.getLogger(__name__)
@@ -17,23 +19,27 @@ app = FastAPI(
     description="Products, orders and stock for Noor Foods.",
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:5500", "http://localhost:5500"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["*"],
+)
+
 app.include_router(categories.router)
 app.include_router(products.router)
 app.include_router(orders.router)
+app.include_router(customers.router)
+app.include_router(suppliers.router)
 
 
 @app.middleware("http")
 async def log_requests(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
-) -> response:
-    print("Request Received")
-
+) -> Response:
     start_time = time.perf_counter()
     response = await call_next(request)
     process_time = (time.perf_counter() - start_time) * 1000
-
-    for i in request:
-        logger.info(i)
 
     logger.info(
         "%s %s completed in %.2fms with status code %s",
@@ -42,8 +48,6 @@ async def log_requests(
         process_time,
         response.status_code,
     )
-    print("Request Completed")
-
     return response
 
 
@@ -58,6 +62,14 @@ def handle_integrity_error(
             "detail": "This conflicts with existing data, such as a "
             "duplicate value or a row that is still in use."
         },
+    )
+
+
+@app.exception_handler(OrderError)
+def handle_order_error(request: Request, exc: OrderError) -> JSONResponse:
+    logger.info("Order rule on %s: %s", request.url.path, exc.detail)
+    return JSONResponse(
+        status_code=exc.status_code, content={"detail": exc.detail}
     )
 
 
